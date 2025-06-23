@@ -500,6 +500,7 @@ i386_SUBDIRS=		\
 	efibootmgr	\
 	ficl		\
 	hyperv		\
+	mfiutil		\
 	nvmeadm		\
 	pptadm		\
 	rdmsr		\
