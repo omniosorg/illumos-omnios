@@ -437,6 +437,7 @@ void	vq_endchains(struct vqueue_info *vq, int used_all_avail);
 
 uint64_t vi_pci_read(struct pci_devinst *pi, int baridx, uint64_t offset,
 	    int size);
+uint16_t vi_msix_vector(const struct virtio_softc *, uint16_t);
 void	vi_pci_write(struct pci_devinst *pi, int baridx, uint64_t offset,
 	    int size, uint64_t value);
 

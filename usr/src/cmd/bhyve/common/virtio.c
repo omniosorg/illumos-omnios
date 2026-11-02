@@ -691,6 +691,21 @@ done:
 }
 
 /*
+ * Validate an MSI-X vector written by the guest for the configuration or a
+ * queue event. Anything beyond the end of the MSI-X table cannot be mapped
+ * so we return VIRTIO_MSI_NO_VECTOR. The return value is what the guest will
+ * then read back which lets it know about the failure. This also covers a
+ * device without MSI-X, where the table is empty.
+ */
+uint16_t
+vi_msix_vector(const struct virtio_softc *vs, uint16_t vector)
+{
+	if (vector >= vs->vs_pi->pi_msix.table_count)
+		return (VIRTIO_MSI_NO_VECTOR);
+	return (vector);
+}
+
+/*
  * Handle pci config space writes.
  * If it's to the MSI-X info, do that.
  * If it's part of the virtio standard stuff, do that.
@@ -811,13 +826,13 @@ bad:
 			(*vc->vc_reset)(DEV_SOFTC(vs));
 		break;
 	case VIRTIO_MSI_CONFIG_VECTOR:
-		vs->vs_msix_cfg_idx = value;
+		vs->vs_msix_cfg_idx = vi_msix_vector(vs, value);
 		break;
 	case VIRTIO_MSI_QUEUE_VECTOR:
 		if (vs->vs_curq >= vc->vc_nvq)
 			goto bad_qindex;
 		vq = &vs->vs_queues[vs->vs_curq];
-		vq->vq_msix_idx = value;
+		vq->vq_msix_idx = vi_msix_vector(vs, value);
 		break;
 	}
 	goto done;

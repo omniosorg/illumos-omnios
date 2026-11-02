@@ -1063,12 +1063,13 @@ pci_viona_write(struct pci_devinst *pi, int baridx, uint64_t offset, int size,
 		break;
 	case VIRTIO_MSI_CONFIG_VECTOR:
 		assert(size == 2);
-		sc->vsc_vs.vs_msix_cfg_idx = value;
+		sc->vsc_vs.vs_msix_cfg_idx = vi_msix_vector(&sc->vsc_vs, value);
 		break;
 	case VIRTIO_MSI_QUEUE_VECTOR:
 		assert(size == 2);
 		assert(sc->vsc_vs.vs_curq < VIONA_MAXQ);
-		sc->vsc_queues[sc->vsc_vs.vs_curq].vq_msix_idx = value;
+		sc->vsc_queues[sc->vsc_vs.vs_curq].vq_msix_idx =
+		    vi_msix_vector(&sc->vsc_vs, value);
 		pci_viona_ring_set_msix(pi, sc->vsc_vs.vs_curq);
 		break;
 	case VIONA_R_CFG0:
