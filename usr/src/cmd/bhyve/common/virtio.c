@@ -212,23 +212,29 @@ vi_vq_init(struct virtio_softc *vs, uint32_t pfn)
  * Helper inline for vq_getchain(): record the i'th "real"
  * descriptor.
  */
-static inline void
-_vq_record(int i, struct vring_desc *vd, struct vmctx *ctx, struct iovec *iov,
-    int n_iov, struct vi_req *reqp)
+static inline bool
+_vq_record(const char *name, int i, struct vring_desc *vd, struct vmctx *ctx,
+    struct iovec *iov, int n_iov, struct vi_req *reqp)
 {
 	uint32_t len;
 	uint64_t addr;
 
 	if (i >= n_iov)
-		return;
+		return (true);
 	len = atomic_load_32(&vd->len);
 	addr = atomic_load_64(&vd->addr);
 	iov[i].iov_len = len;
 	iov[i].iov_base = paddr_guest2host(ctx, addr, len);
+	if (iov[i].iov_base == NULL) {
+		EPRINTLN("%s: descriptor %d cannot convert guest paddr "
+		    "0x%lx, length %u to host paddr.", name, i, addr, len);
+		return (false);
+	}
 	if ((vd->flags & VRING_DESC_F_WRITE) == 0)
 		reqp->readable++;
 	else
 		reqp->writable++;
+	return (true);
 }
 #define	VQ_MAX_DESCRIPTORS	512	/* see below */
 
@@ -329,7 +335,8 @@ vq_getchain(struct vqueue_info *vq, struct iovec *iov, int niov,
 		}
 		vdir = &vq->vq_desc[next];
 		if ((vdir->flags & VRING_DESC_F_INDIRECT) == 0) {
-			_vq_record(i, vdir, ctx, iov, niov, &req);
+			if (!_vq_record(name, i, vdir, ctx, iov, niov, &req))
+				return (-1);
 			i++;
 		} else if ((vs->vs_vc->vc_hv_caps &
 		    VIRTIO_RING_F_INDIRECT_DESC) == 0) {
@@ -347,8 +354,14 @@ vq_getchain(struct vqueue_info *vq, struct iovec *iov, int niov,
 				    name, (u_int)vdir->len);
 				return (-1);
 			}
-			vindir = paddr_guest2host(ctx,
-			    vdir->addr, vdir->len);
+			vindir = paddr_guest2host(ctx, vdir->addr, vdir->len);
+			if (vindir == NULL) {
+				EPRINTLN(
+				    "%s: vdir descriptor cannot "
+				    "convert guest paddr 0x%lx, length %u to "
+				    "host paddr.", name, vdir->addr, vdir->len);
+				return (-1);
+			}
 			/*
 			 * Indirects start at the 0th, then follow
 			 * their own embedded "next"s until those run
@@ -366,7 +379,10 @@ vq_getchain(struct vqueue_info *vq, struct iovec *iov, int niov,
 					    name);
 					return (-1);
 				}
-				_vq_record(i, vp, ctx, iov, niov, &req);
+				if (!_vq_record(name, i, vp, ctx, iov, niov,
+				    &req)) {
+					return (-1);
+				}
 				if (++i > VQ_MAX_DESCRIPTORS)
 					goto loopy;
 				if ((vp->flags & VRING_DESC_F_NEXT) == 0)
