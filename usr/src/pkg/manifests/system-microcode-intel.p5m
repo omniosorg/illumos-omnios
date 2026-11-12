@@ -28,6 +28,7 @@
 # Copyright 2022 Joyent, Inc.
 # Copyright 2025 MNX Cloud, Inc.
 # Copyright 2026 Edgecast Cloud LLC.
+# Copyright 2026 Kebe Software and Services.
 #
 
 #
@@ -37,7 +38,7 @@
 #
 <include global_zone_only_component>
 set name=pkg.fmri \
-    value=pkg:/system/microcode/intel@20260925,$(PKGVERS_BUILTON)-$(PKGVERS_BRANCH)
+    value=pkg:/system/microcode/intel@20261110,$(PKGVERS_BUILTON)-$(PKGVERS_BRANCH)
 set name=pkg.summary value="Microcode for Intel CPUs"
 set name=pkg.description value="Microcode for Intel CPUs"
 set name=info.classification value=org.opensolaris.category.2008:System/Core
@@ -742,6 +743,8 @@ hardlink path=platform/i86pc/ucode/GenuineIntel/000D0670-02 target=000B0671-02
 hardlink path=platform/i86pc/ucode/GenuineIntel/000D0670-04 target=000B0671-02
 hardlink path=platform/i86pc/ucode/GenuineIntel/000D0670-10 target=000B0671-02
 hardlink path=platform/i86pc/ucode/GenuineIntel/000D0670-20 target=000B0671-02
+file path=platform/i86pc/ucode/GenuineIntel/000D06D1-01 group=sys mode=0444 \
+    reboot-needed=true
 hardlink path=platform/i86pc/ucode/GenuineIntel/000E0652-04 target=000C06C1-04
 hardlink path=platform/i86pc/ucode/GenuineIntel/000E0652-10 target=000C06C1-04
 hardlink path=platform/i86pc/ucode/GenuineIntel/000E0652-80 target=000C06C1-04
