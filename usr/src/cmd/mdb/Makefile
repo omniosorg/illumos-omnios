@@ -24,6 +24,7 @@
 # Use is subject to license terms.
 #
 # Copyright 2022 Garrett D'Amore
+# Copyright 2026 OmniOS Community Edition (OmniOSce) Association.
 #
 
 include $(SRC)/Makefile.master
