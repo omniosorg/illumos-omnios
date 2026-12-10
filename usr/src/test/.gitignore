@@ -198,6 +198,7 @@ os-tests/tests/i386/badseg
 os-tests/tests/i386/badseg_exec
 os-tests/tests/i386/ldt
 os-tests/tests/imc/imc_test
+os-tests/tests/inotify/inotify_perm
 os-tests/tests/libtopo/digraph-test
 os-tests/tests/mac/mac_cksum
 os-tests/tests/mac/mac_lso
