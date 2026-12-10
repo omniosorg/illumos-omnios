@@ -23,6 +23,7 @@
 # Copyright (c) 1989, 2010, Oracle and/or its affiliates. All rights reserved.
 # Copyright 2018 Nexenta Systems, Inc.
 # Copyright 2022 Garrett D'Amore
+# Copyright 2026 OmniOS Community Edition (OmniOSce) Association.
 #
 
 include ../Makefile.master
