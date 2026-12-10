@@ -1233,7 +1233,6 @@ _full_syscall_postsys32:
 
 	ENTRY_NP(brand_sys_int80)
 	SWAPGS				/* kernel gsbase */
-	XPV_TRAP_POP
 	call	smap_enable
 
 	/*
@@ -1268,11 +1267,8 @@ _full_syscall_postsys32:
 	 * We hit an int80, but this process isn't of a brand with an int80
 	 * handler.  Bad process!  Make it look as if the INT failed.
 	 * Modify %rip to point before the INT, push the expected error
-	 * code and fake a GP fault. Note on 64-bit hypervisor we need
-	 * to undo the XPV_TRAP_POP and push rcx and r11 back on the stack
-	 * because gptrap will pop them again with its own XPV_TRAP_POP.
+	 * code and fake a GP fault.
 	 */
-	XPV_TRAP_POP
 	call	smap_enable
 nopop_int80:
 	subq	$2, (%rsp)	/* int insn 2-bytes */
