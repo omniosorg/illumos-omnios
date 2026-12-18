@@ -1811,9 +1811,10 @@ tcp_send(tcp_t *tcp, const int mss, const int total_hdr_len,
 	 * Check LSO possibility. The value of tcp->tcp_lso indicates whether
 	 * the underlying connection is LSO capable. Will check whether having
 	 * enough available data to initiate LSO transmission in the for(){}
-	 * loops.
+	 * loops. LSO cannot be used for anything that may be sent through
+	 * tcp_xmit_mp() below.
 	 */
-	if (tcp->tcp_lso && (tcp->tcp_valid_bits & ~TCP_FSS_VALID) == 0)
+	if (tcp->tcp_lso && !tcp->tcp_md5sig && tcp->tcp_valid_bits == 0)
 		do_lso_send = B_TRUE;
 
 	for (;;) {

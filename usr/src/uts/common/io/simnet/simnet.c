@@ -787,6 +787,7 @@ simnet_m_tx(void *arg, mblk_t *mp_chain)
 	while ((mp = mpnext) != NULL) {
 		size_t len;
 		size_t size;
+		mblk_t *segnext;
 		mblk_t *mp_new;
 		mblk_t *mp_tmp;
 
@@ -810,7 +811,6 @@ simnet_m_tx(void *arg, mblk_t *mp_chain)
 			while (mp_tmp->b_cont != NULL)
 				mp_tmp = mp_tmp->b_cont;
 			mp_tmp->b_cont = mp_new;
-			len += size;
 		}
 
 		/* Pullup packet into a single mblk */
@@ -822,13 +822,6 @@ simnet_m_tx(void *arg, mblk_t *mp_chain)
 			mac_hcksum_clone(mp, nmp);
 			freemsg(mp);
 			mp = nmp;
-		}
-
-		/* Hold reference for taskq receive processing per-pkt */
-		if (!simnet_thread_ref(sdev_rx)) {
-			mac_drop_pkt(mp, "failed to get thread ref");
-			mac_drop_chain(mpnext, "failed to get thread ref");
-			break;
 		}
 
 		if ((sdev->sd_tx_cksum & HCKSUM_IPHDRCKSUM) != 0)
@@ -846,26 +839,47 @@ simnet_m_tx(void *arg, mblk_t *mp_chain)
 			continue;
 		}
 
-		/*
-		 * Remember, we are emulating a real NIC here; the
-		 * checksum flags can't make the trip across the link.
-		 */
-		DB_CKSUMFLAGS(mp) = 0;
-
-		/* Use taskq for pkt receive to avoid kernel stack explosion */
-		mp->b_next = (mblk_t *)sdev_rx;
-		if (ddi_taskq_dispatch(simnet_rxq, simnet_rx, mp,
-		    DDI_NOSLEEP) == DDI_SUCCESS) {
-			sdev->sd_stats.xmit_count++;
-			sdev->sd_stats.obytes += len;
-		} else {
-			simnet_thread_unref(sdev_rx);
+		/* LSO emulation can turn a single packet into a chain. */
+		for (; mp != NULL; mp = segnext) {
+			segnext = mp->b_next;
 			mp->b_next = NULL;
-			freemsg(mp);
-			sdev_rx->sd_stats.recv_errors++;
+			len = msgdsize(mp);
+
+			/* Hold a per-packet reference for taskq receive */
+			if (!simnet_thread_ref(sdev_rx)) {
+				mac_drop_pkt(mp, "failed to get thread ref");
+				mac_drop_chain(segnext,
+				    "failed to get thread ref");
+				mac_drop_chain(mpnext,
+				    "failed to get thread ref");
+				goto done;
+			}
+
+			/*
+			 * Remember, we are emulating a real NIC here; the
+			 * checksum flags can't make the trip across the link.
+			 */
+			DB_CKSUMFLAGS(mp) = 0;
+
+			/*
+			 * Use taskq for pkt receive to avoid kernel stack
+			 * explosion
+			 */
+			mp->b_next = (mblk_t *)sdev_rx;
+			if (ddi_taskq_dispatch(simnet_rxq, simnet_rx, mp,
+			    DDI_NOSLEEP) == DDI_SUCCESS) {
+				sdev->sd_stats.xmit_count++;
+				sdev->sd_stats.obytes += len;
+			} else {
+				simnet_thread_unref(sdev_rx);
+				mp->b_next = NULL;
+				freemsg(mp);
+				sdev_rx->sd_stats.recv_errors++;
+			}
 		}
 	}
 
+done:
 	simnet_thread_unref(sdev);
 	simnet_thread_unref(sdev_rx);
 	return (NULL);
