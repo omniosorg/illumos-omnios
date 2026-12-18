@@ -45,8 +45,10 @@
 .\" Copyright 2020 RackTop Systems, Inc.
 .\" Copyright 2024 Oxide Computer Company
 .\" Copyright 2024 OmniOS Community Edition (OmniOSce) Association.
+.\" Copyright 2026 H. William Welliver <william@welliver.org>
+.\" Copyright 2026 Hans Rosenfeld
 .\"
-.Dd September 15, 2024
+.Dd May 26, 2026
 .Dt DLADM 8
 .Os
 .Sh NAME
@@ -136,7 +138,7 @@
 .Op Fl d Ar forward-delay
 .Op Fl f Ar force-protocol
 .Oo Fl l Ar link Oc Ns ...
-.Ar bridge-name
+.Ar bridge-link
 .Nm
 .Cm modify-bridge
 .Op Fl R Ar root-dir
@@ -146,29 +148,29 @@
 .Op Fl h Ar hello-time
 .Op Fl d Ar forward-delay
 .Op Fl f Ar force-protocol
-.Ar bridge-name
+.Ar bridge-link
 .Nm
 .Cm delete-bridge
 .Op Fl R Ar root-dir
-.Ar bridge-name
+.Ar bridge-link
 .Nm
 .Cm add-bridge
 .Op Fl R Ar root-dir
 .Fl l Ar link
 .Oo Fl l Ar link Oc Ns ...
-.Ar bridge-name
+.Ar bridge-link
 .Nm
 .Cm remove-bridge
 .Op Fl R Ar root-dir
 .Fl l Ar link
 .Oo Fl l Ar link Oc Ns ...
-.Ar bridge-name
+.Ar bridge-link
 .Nm
 .Cm show-bridge
 .Op Fl flt
 .Op Fl s Op Fl i Ar interval
 .Op Oo Fl p Oc Fl o Ar field Ns Op ,...
-.Ar bridge-name
+.Ar bridge-link
 .\" VLAN
 .Pp
 .Nm
@@ -176,7 +178,7 @@
 .Op Fl ft
 .Op Fl R Ar root-dir
 .Fl l Ar ether-link
-.Fl v Ar vid
+.Fl v Ar vlan-id
 .Op Ar vlan-link
 .Nm
 .Cm delete-vlan
@@ -218,6 +220,30 @@
 .Cm show-wifi
 .Op Oo Fl p Oc Fl o Ar field Ns Op ,...
 .Op Ar wifi-link
+.\" Simnet
+.Pp
+.Nm
+.Cm create-simnet
+.Op Fl t
+.Op Fl R Ar root-dir
+.Op Fl u Ar address
+.Op Fl m Ar media-type
+.Ar simnet-link
+.Nm
+.Cm modify-simnet
+.Op Fl t
+.Op Fl R Ar root-dir
+.Op Fl p Ar peer
+.Ar simnet-link
+.Nm
+.Cm delete-simnet
+.Op Fl t
+.Op Fl R Ar root-dir
+.Ar simnet-link
+.Nm Cm show-simnet
+.Op Fl P
+.Op Oo Fl p Oc Fl o Ar field Ns Op ,...
+.Op Ar simnet-link
 .\" Ether
 .Pp
 .Nm
@@ -274,10 +300,11 @@
 .Fl m
 .Ar value |
 .Cm auto |
-.Cm factory Fl n Ar slot-identifier |
-.Cm random Op Fl r Ar prefix
+.Cm factory Fl n Ar slot-id |
+.Cm random Oo Fl r Ar prefix Oc |
+.Cm vrrp Fl V Ar vrid Fl A Ar address-family
 .Oc
-.Op Fl v Ar vlan-id
+.Op Fl v Ar vlan-id Op Fl f
 .Op Fl p Ar prop Ns Cm \&= Ns Ar value Ns Op ,...
 .Ar vnic-link
 .Nm
@@ -307,6 +334,30 @@
 .Nm
 .Cm show-etherstub
 .Op Ar etherstub
+.\" InfiniBand
+.Pp
+.Nm
+.Cm create-part
+.Op Fl t
+.Op Fl R Ar root-dir
+.Fl l Ar ib-link
+.Op Fl P Ar pkey
+.Ar part-link
+.Nm
+.Cm delete-part
+.Op Fl t
+.Op Fl R Ar root-dir
+.Ar part-link
+.Nm
+.Cm show-part
+.Op P
+.Op Oo Fl p Oc Fl o Ar field Ns Op ,...
+.Op Fl l Ar ib-link
+.Op Ar part-link
+.Nm
+.Cm show-ib
+.Op Oo Fl p Oc Fl o Ar field Ns Op ,...
+.Op Ar ib-link
 .\" IPTun
 .Pp
 .Nm
@@ -374,10 +425,10 @@
 .Nm
 .Cm show-usage
 .Op Fl a
-.Fl f Ar filename
-.Op Fl p Ar plotfile Fl F Ar format
+.Op Fl d | Fl F Ar format
 .Op Fl s Ar time
 .Op Fl e Ar time
+.Fl f Ar logfile
 .Op Ar link
 .Sh DESCRIPTION
 The
@@ -428,6 +479,12 @@ It is a pseudo device that can be treated as if it were an network interface
 card on a machine.
 .It Ar iptun-link
 An IP tunnel link.
+.It Ar simnet-link
+A simnet link.
+Simnets are pseudo network devices which may be connected to one another to
+create virtual point-to-point network connections.
+The resulting simnet devices may be treated as if they were a network
+interface card on a machine.
 .El
 .It Ar dev
 A network device, identified by concatenation of a driver name and an instance
@@ -563,6 +620,11 @@ subcommand displays more detail for this class of datalink.
 A virtual network interface.
 The
 .Cm show-vnic
+subcommand displays more detail for this class of datalink.
+.It Sy simnet
+A pseudo interface used to make point-to-point links in software.
+The
+.Cm show-simnet
 subcommand displays more detail for this class of datalink.
 .It Sy misc
 A generic datalink without any other class-specific properties.
@@ -1220,7 +1282,7 @@ If this option is not specified, statistics will be displayed only once.
 .Op Fl d Ar forward-delay
 .Op Fl f Ar force-protocol
 .Oo Fl l Ar link Oc Ns ...
-.Ar bridge-name
+.Ar bridge-link
 .Xc
 .Pp
 Create an 802.1D bridge instance and optionally assign one or more network
@@ -1335,7 +1397,7 @@ the system.
 .Op Fl h Ar hello-time
 .Op Fl d Ar forward-delay
 .Op Fl f Ar force-protocol
-.Ar bridge-name
+.Ar bridge-link
 .Xc
 .Pp
 Modify the operational parameters of an existing bridge.
@@ -1352,7 +1414,7 @@ Bridge parameter modification requires the PRIV_SYS_DL_CONFIG privilege.
 .It Xo
 .Nm Cm delete-bridge
 .Op Fl R Ar root-dir
-.Ar bridge-name
+.Ar bridge-link
 .Xc
 Delete a bridge instance.
 The bridge being deleted must not have any attached links.
@@ -1373,7 +1435,7 @@ subcommand.
 .Op Fl R Ar root-dir
 .Fl l Ar link
 .Oo Fl l Ar link Oc Ns ...
-.Ar bridge-name
+.Ar bridge-link
 .Xc
 .Pp
 Add one or more links to an existing bridge.
@@ -1410,7 +1472,7 @@ subcommand.
 .Op Fl R Ar root-dir
 .Fl l Ar link
 .Oo Fl l Ar link Oc Ns ...
-.Ar bridge-name
+.Ar bridge-link
 .Xc
 .Pp
 Remove one or more links from a bridge instance.
@@ -1427,7 +1489,7 @@ subcommand.
 .Op Fl flt
 .Op Fl s Op Fl i Ar interval
 .Op Oo Fl p Oc Fl o Ar field Ns Op ,...
-.Ar bridge-name
+.Ar bridge-link
 .Xc
 .Pp
 Show the running status and configuration of bridges, their attached links,
@@ -1742,12 +1804,12 @@ fields are shown.
 .Op Fl ft
 .Op Fl R Ar root-dir
 .Fl l Ar ether-link
-.Fl v Ar vid
+.Fl v Ar vlan-id
 .Op Ar vlan-link
 .Xc
 .Pp
 Create a tagged VLAN link with an ID of
-.Ar vid
+.Ar vlan-id
 over Ethernet link
 .Ar ether-link .
 The name of the VLAN link can be specified as
@@ -1760,14 +1822,14 @@ is
 .Pc
 as:
 .Pp
-.D1 Cm < Ns Ar name Ns Cm >< Ns No 1000 Cm \&* Ar vid Cm \&+ Em PPA Ns Cm >
+.D1 Cm < Ns Ar name Ns Cm >< Ns No 1000 Cm \&* Ar vlan-id Cm \&+ Em PPA Ns Cm >
 .Pp
 For example, if
 .Ar ether-link
 is
 .Em bge1
 and
-.Ar vid
+.Ar vlan-id
 is 2, the name generated is
 .Em bge2001 .
 .Bl -tag -width 4n
@@ -2227,6 +2289,146 @@ See
 below.
 .El
 .It Xo
+.Nm Cm create-simnet
+.Op Fl t
+.Op Fl R Ar root-dir
+.Op Fl u Ar address
+.Op Fl m Ar media-type
+.Ar simnet-link
+.Xc
+.Pp
+Create a simnet with the name
+.Ar simnet-link .
+.Pp
+The
+.Cm create-simnet
+subcommand accepts the following options:
+.Bl -tag -width 4n
+.It Fl t , \&-temporary
+Specifies that the simnet is temporary.
+Temporary simnets last until the next reboot.
+.It Xo
+.Fl R Ar root-dir ,
+.Fl \&-root-dir Ns Cm = Ns Ar root-dir
+.Xc
+See
+.Sx Options ,
+above.
+.It Xo
+.Fl u Ar address
+.Xc
+Sets the simnet's MAC address based on the specified value.
+The
+.Ar address
+is interpreted as a locally-administered unicast MAC address.
+.It Xo
+.Fl m Ar media-type ,
+.Fl \&-media Ns Cm = Ns Ar media-type
+.Xc
+Sets the simnet's media type based on the specified value.
+Valid values are
+.Sq Ethernet
+or
+.Sq WiFi .
+.El
+.It Xo
+.Nm Cm modify-simnet
+.Op Fl t
+.Op Fl R Ar root-dir
+.Fl p Ar peer
+.Ar simnet-link
+.Xc
+.Pp
+Modifies the specified simnet by connecting it with a
+.Ar peer
+simnet.
+.Bl -tag -width 4n
+.It Fl t , \&-temporary
+Specifies that the modification is temporary.
+Temporary modifications last until the next reboot.
+.It Xo
+.Fl R Ar root-dir ,
+.Fl \&-root-dir Ns Cm = Ns Ar root-dir
+.Xc
+See
+.Sx Options ,
+above.
+.It Fl p Ar peer
+A different
+.Ar simnet-link
+this
+.Ar simnet
+will be connected to.
+.El
+.It Xo
+.Nm Cm delete-simnet
+.Op Fl t
+.Op Fl R Ar root-dir
+.Ar simnet-link
+.Xc
+.Pp
+Deletes the specified simnet.
+.Bl -tag -width 4n
+.It Fl t , \&-temporary
+Specifies that the deletion is temporary.
+Temporary deletions last until the next reboot.
+.It Xo
+.Fl R Ar root-dir ,
+.Fl \&-root-dir Ns Cm = Ns Ar root-dir
+.Xc
+See
+.Sx Options ,
+above.
+.El
+.It Xo
+.Nm Cm show-simnet
+.Op Fl P
+.Op Oo Fl p Oc Fl o Ar field Ns Op ,...
+.Op Ar simnet-link
+.Xc
+.Pp
+Show simnet configuration information
+.Pq the default
+or statistics, for all simnets, or only the specified
+.Ar simnet-link .
+.Bl -tag -width 4n
+.It Xo
+.Fl o Ar field Ns Oo ,... Oc ,
+.Fl \&-output Ns Cm \&= Ns Ar field Ns Op ,...
+.Xc
+A case-insensitive, comma-separated list of output fields to display.
+The field name must be one of the fields listed below, or the special value
+.Cm all
+to display all fields.
+By default
+.Po without
+.Fl o
+.Pc ,
+.Cm show-simnet
+displays all fields.
+.Bl -tag -width MACADDRESS
+.It Sy LINK
+The name of the simnet.
+.It Sy MEDIA
+The media type of the simnet.
+.It Sy MACADDRESS
+MAC address of the simnet.
+.It Sy OTHERLINK
+Simnet the link is connected to.
+.El
+.It Fl p , \&-parsable
+Display using a stable machine-parsable format.
+The
+.Fl o
+option is required with
+.Fl p .
+See
+.Sx Parsable Output Format ,
+below.
+.It Fl P , \&-persistent
+Display the persistent simnet configuration.
+.El
+.It Xo
 .Nm Cm show-ether
 .Op Fl x
 .Op Oo Fl p Oc Fl o Ar field Ns Op ,...
@@ -2624,10 +2826,11 @@ Display persistent secure object information
 .Fl m
 .Ar value |
 .Cm auto |
-.Cm factory Fl n Ar slot-identifier |
-.Cm random Op Fl r Ar prefix
+.Cm factory Fl n Ar slot-id |
+.Cm random Oo Fl r Ar prefix Oc |
+.Cm vrrp Fl V Ar vrid Fl A Ar address-family
 .Oc
-.Op Fl v Ar vlan-id
+.Op Fl v Ar vlan-id Op Fl f
 .Op Fl p Ar prop Ns Cm \&= Ns Ar value Ns Op ,...
 .Ar vnic-link
 .Xc
@@ -2695,11 +2898,23 @@ If none is available, assign a random MAC address.
 is the default action if the
 .Fl m
 option is not specified.
-.It Fl v Ar vlan-id
+.It Cm vrrp Fl V Ar vrid Fl A Ar address-family
+Assign a virtual router MAC address for the virtual router identifer
+.Ar vrid
+and the given
+.Ar address-family ,
+as defined in IETF RFC 5798 for the
+.Sy Virtual Router Redundancy Protocol .
+.El
+.It Fl v Ar vlan-id Op Fl f
 Enable VLAN tagging for this VNIC.
 The VLAN tag will have id
 .Ar vlan-id .
-.El
+See the description of the
+.Cm create-vlan
+command above for an explanation of the optional
+.Fl \&-force Pq Fl f
+flag.
 .It Xo
 .Fl p Ar prop Ns Oo ,... Oc ,
 .Fl \&-prop Ns Cm = Ns Ar prop Ns Op ,...
@@ -2771,8 +2986,12 @@ distinguishes among the following MAC address types:
 .Bl -tag -width factory
 .It Sy random
 A random address assigned to the VNIC.
+.It Sy fixed
+A fixed address assigned to the VNIC.
 .It Sy factory
 A factory MAC address used by the VNIC.
+.It Sy vrrp
+A virtual router identifier assigned to the VNIC.
 .El
 .It Sy VID
 The VLAN ID for the VNIC.
@@ -2853,6 +3072,172 @@ above.
 Show all configured etherstubs by default, or the specified etherstub if
 .Ar etherstub
 is specified.
+.It Xo
+.Nm Cm create-part
+.Op Fl t
+.Op Fl R Ar root-dir
+.Fl l Ar ib-link
+.Op Fl P Ar pkey
+.Op Fl f
+.Ar part-link
+.Xc
+Create an IP-over-InfiniBand partition object over the physical InfiniBand link
+.Ar ib-link .
+.Pp
+The
+.Cm create-part
+subcommand accepts the following options:
+.Bl -tag -width 4n
+.It Fl l Ar ib-link , Fl \&-link Ns \&= Ns Ar ib-link
+Specifies the physical InfiniBand link over which the partition object is
+created.
+.It Fl P Ar pkey , Fl \&-pkey Ns \&= Ns Ar pkey
+A hexadecimal number specifying the P\&_Key for the
+.Po Port, P\&_Key Pc
+tuple of the partition object.
+This P\&_Key myst exist in the InfiniBand subnet, creating a partition for a
+non-existant P\&_Key will fail.
+.It Fl t , \&-temporary
+Specifies that the IP-over-InfiniBand partition object is temporary.
+Temporary objects last until the next reboot.
+.It Xo
+.Fl R Ar root-dir ,
+.Fl \&-root-dir Ns Cm = Ns Ar root-dir
+.Xc
+See
+.Sx Options ,
+above.
+.El
+.It Xo
+.Nm Cm delete-part
+.Op Fl t
+.Op Fl R Ar root-dir
+.Ar part-link
+.Xc
+Delete the IP-over-InfiniBand partition object specified.
+.Pp
+The
+.Cm delete-part
+subcommand accepts the following options:
+.Bl -tag -width 4n
+.It Fl t , \&-temporary
+Specifies that the deletion is temporary.
+Temporary deletions last until the next reboot.
+.It Xo
+.Fl R Ar root-dir ,
+.Fl \&-root-dir Ns Cm = Ns Ar root-dir
+.Xc
+See
+.Sx Options ,
+above.
+.El
+.It Xo
+.Nm Cm show-part
+.Op P
+.Op Oo Fl p Oc Fl o Ar field Ns Op ,...
+.Op Fl l Ar ib-link
+.Op Ar part-link
+.Xc
+Show information about all IP-over-InfiniBand partition objects, or for the
+specified IP-over-InfiniBand partition if
+.Ar part-link
+is specified.
+.Pp
+The
+.Cm show-part
+subcommand accepts the following options:
+.Bl -tag -width 4n
+.It Xo
+.Fl o Ar field Ns Oo ,... Oc ,
+.Fl \&-output Ns Cm \&= Ns Ar field Ns Op ,...
+.Xc
+A case-insensitive, comma-separated list of output fields to display.
+The field name must be one of the fields listed below, or the special value
+.Cm all
+to display all fields.
+For each InfiniBand partition, the following fields can be displayed:
+.Bl -tag -width STATE
+.It Sy LINK
+The name of the InifiniBand partition.
+.It Sy PKEY
+The PKEY associated with the InfiniBand partition.
+.It Sy OVER
+The name of the physical InfiniBand link over which this InfiniBand partition
+is configured.
+.It Sy STATE
+The state of the InfiniBand partition.
+.It Sy FLAGS
+A set of flags associated with the InfiniBand link.
+.El
+.It Fl p , \&-parsable
+Display using a stable machine-parsable format.
+The
+.Fl o
+option is
+required with
+.Fl p .
+See
+.Sx Parsable Output Format ,
+below.
+.It Fl P , \&-persistent
+Display the IP-over-InfiniBand partition objects from the persistent
+configuration rather than the state of the running system.
+.It Fl l Ar ib-link , Fl \&-link Ns \&= Ns Ar ib-link
+Display only the IP-over-InfiniBand partition objects created over the specified
+.Ar ib-link .
+.El
+.It Xo
+.Nm Cm show-ib
+.Op Oo Fl p Oc Fl o Ar field Ns Op ,...
+.Op Ar ib-link
+.Xc
+.Pp
+Show state information either for all physical InifiniBand links, or for the
+specified physical InfiniBand link if
+.Ar ib-link
+is specified.
+.Pp
+The
+.Cm show-ib
+subcommand accepts the following options:
+.Bl -tag -width 4n
+.It Xo
+.Fl o Ar field Ns Oo ,... Oc ,
+.Fl \&-output Ns Cm \&= Ns Ar field Ns Op ,...
+.Xc
+A case-insensitive, comma-separated list of output fields to display.
+The field name must be one of the fields listed below, or the special value
+.Cm all
+to display all fields.
+For each InfiniBand link, the following fields can be displayed:
+.Bl -tag -width PORTGUID
+.It Sy LINK
+The name of the InfiniBand link being displayed.
+.It Sy HCAGUID
+The GUID of the Host Channel Adapter to which the InfiniBand link belongs.
+.It Sy PORTGUID
+The port GUID of the InfiniBand link.
+.It Sy PORT
+The port number of the InfiniBand link.
+.It Sy STATE
+The state of the InfiniBand link.
+.It Sy PKEYS
+The P\&_Keys of the InfiniBand link.
+.El
+.It Fl p , \&-parsable
+Display using a stable machine-parsable format.
+The
+.Fl o
+option is
+required with
+.Fl p .
+See
+.Sx Parsable Output Format ,
+below.
+.It Fl P , \&-persistent
+Display the persistent InfiniBand link configuration rather than the state of
+the running system.
+.El
 .It Xo
 .Nm Cm create-iptun
 .Op Fl t
@@ -4186,6 +4571,24 @@ interface.
 See
 .Xr ifconfig 8
 for a description of how IPv6 addresses are configured on 6to4 tunnel links.
+.Pp
+.Sy Example 21
+Creating a virtual point-to-point link using simnets
+.Pp
+The following commands create two simnets connected to each other, resulting in
+a point-to-point link between them.
+.Bd -literal -offset indent
+# dladm create-simnet sim0
+# dladm create-simnet sim1
+# dladm modify-simnet -p sim1 sim0
+# dladm show-simnet
+LINK        MEDIA               MACADDRESS        OTHERLINK
+sim0        Ethernet            be:c2:eb:81:fe:b0 sim1
+sim1        Ethernet            8e:c:0:78:cc:60   sim0
+.Ed
+.Pp
+The resulting interfaces sim0 and sim1 may be configured and used as any other
+.Ar link .
 .Sh INTERFACE STABILITY
 The command line interface of
 .Nm
