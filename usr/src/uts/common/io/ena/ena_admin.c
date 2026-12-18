@@ -22,12 +22,15 @@
 #include "ena.h"
 
 /*
- * Mark the context as complete (a response has been received).
+ * Mark the context as complete (a response has been received). The response
+ * buffer belongs to the submitter and will be NULL if they have given up
+ * waiting.
  */
 static void
 ena_complete_cmd_ctx(ena_cmd_ctx_t *ctx, enahw_resp_desc_t *hwresp)
 {
-	bcopy(hwresp, ctx->ectx_resp, sizeof (*hwresp));
+	if (ctx->ectx_resp != NULL)
+		bcopy(hwresp, ctx->ectx_resp, sizeof (*hwresp));
 	ctx->ectx_pending = false;
 }
 
@@ -245,10 +248,22 @@ ena_admin_poll_for_resp(ena_t *ena, ena_cmd_ctx_t *ctx)
 			break;
 		}
 
-		/* Wait for 1 millisecond. */
-		delay(drv_usectohz(1000));
-
 		if (gethrtime() > expire) {
+			/*
+			 * Another thread may have processed our response since
+			 * we last polled. Otherwise, the context stays on the
+			 * used list until the device is reset, but the caller's
+			 * response buffer is about to go out of scope. Detach
+			 * it so that any late completion is skipped.
+			 */
+			mutex_enter(&ena->ena_aq.ea_cq_lock);
+			if (!ctx->ectx_pending) {
+				mutex_exit(&ena->ena_aq.ea_cq_lock);
+				break;
+			}
+			ctx->ectx_resp = NULL;
+			mutex_exit(&ena->ena_aq.ea_cq_lock);
+
 			/*
 			 * We have no visibility into the device to
 			 * confirm it is making progress on this
@@ -268,6 +283,9 @@ ena_admin_poll_for_resp(ena_t *ena, ena_cmd_ctx_t *ctx)
 			ena_trigger_reset(ena, ENAHW_RESET_ADMIN_TO);
 			return (EIO);
 		}
+
+		/* Wait for 1 millisecond. */
+		delay(drv_usectohz(1000));
 	}
 
 	ret = enahw_resp_status_to_errno(ena, ctx->ectx_resp->erd_status);
